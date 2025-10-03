@@ -2,6 +2,24 @@ import json
 import os
 import pickle
 
+import colour
+import PIL.Image
+
+def hexadecimal_to_float(color):
+    if color.startswith("#"):
+        color = color[1:]
+    if len(color) != 6:
+        raise ValueError("Hexadecimal color must be 6 characters long.")
+    r = int(color[0:2], 16) / 255.0
+    g = int(color[2:4], 16) / 255.0
+    b = int(color[4:6], 16) / 255.0
+    return (r, g, b)
+
+
+def sRGB_to_CIELCHab(sRGB):
+    LCHab = colour.convert(sRGB, "sRGB", "CIE LCHab")
+    return LCHab
+
 
 if __name__ == "__main__":
     with open(os.path.join("data", "output", "color-scheme.json"), "r") as input_handle:
@@ -77,3 +95,14 @@ if __name__ == "__main__":
 
     with open(os.path.join("data", "output", "theme.pkl"), "wb") as output_handle:
         pickle.dump(theme, output_handle)
+
+    os.makedirs(os.path.join("data", "output", "assets"), exist_ok=True)
+
+    with open(os.path.join("data", "output", "theme.md"), "w") as output_handle:
+        output_handle.write("| Name            | sRGB String    | sRGB Numeric          | Patch |\n")
+        output_handle.write("|-----------------|---------------------|----------------| ----- |\n")
+        for name, hex in sorted(theme["light"].items(), key=lambda x: (sRGB_to_CIELCHab(hexadecimal_to_float(x[1]))[2], sRGB_to_CIELCHab(hexadecimal_to_float(x[1]))[0])):
+            sRGB = hexadecimal_to_float(hex)
+            output_handle.write(f"| {name:15} | `{hex:19}` | `({sRGB[0]:.3f}, {sRGB[1]:.3f}, {sRGB[2]:.3f})` | ![{hex}](assets/{hex[1:]}.png) |\n")   
+            patch = PIL.Image.new("RGB", (128, 32), hex)
+            patch.save(os.path.join("data", "output", "assets", f"{hex[1:]}.png"))
